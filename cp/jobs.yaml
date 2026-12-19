@@ -1,0 +1,13 @@
+jobs:
+  1:
+    next: [4]
+  2:
+    next: [4]
+  3:
+    next: [5]
+  4:
+    next: [6]
+  5:
+    next: [6]
+  6:
+    next: []
