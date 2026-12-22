@@ -9,8 +9,9 @@ typedef struct {
     size_t next_size;
     int* prev;
     size_t prev_size;
-    int degree;
+    int dependencies;
     bool visited;
+    bool valid;
 } Job;
 
 #define jobs_size 100
@@ -29,8 +30,9 @@ Job* create_job(int id) {
     job_p->next_size = 0;
     job_p->prev = NULL;
     job_p->prev_size = 0;
-    job_p->degree = 0;
+    job_p->dependencies = 0;
     job_p->visited = false;
+    job_p->valid = false;
 
     return job_p;
 }
@@ -119,12 +121,28 @@ void read_yaml(const char* filename) {
                 }
             }
         }
+        else if (strncmp(p, "valid:", 6) == 0) {
+            if (current_id == -1) {
+                fprintf(stderr, "error: next without job\n");
+                exit(1);
+            }
+
+            p += 7;
+            
+            if (*p >= '0' && *p <= '9') {
+                jobs[current_id]->valid = atoi(p);
+            }
+            else {
+                fprintf(stderr, "error: invalid yaml file\n");
+                exit(1);
+            }
+        }
     }
 
     fclose(file);
 }
 
-void build_graph(void) {
+void build_graph() {
     for (size_t i = 0; i < jobs_size; i++) {
         if (jobs[i] != NULL) {
             for (size_t j = 0; j < jobs[i]->next_size; j++) {
@@ -157,7 +175,7 @@ void check_connected(Job* job_p) {
     }
 }
 
-void validate_graph(void) {
+void validate_graph() {
     int start = -1;
     bool finish = false;
     size_t count = 0;
@@ -194,25 +212,29 @@ void validate_graph(void) {
 
     for (size_t i = 0; i < jobs_size; i++) {
         if (jobs[i] != NULL) {
-            jobs[i]->degree = jobs[i]->prev_size;
+            jobs[i]->dependencies = jobs[i]->prev_size;
         }
     }
 }
 
 int execute_job(Job* job_p) {
+    if (job_p->valid == false) {
+        return 1;
+    }
+
     printf("Job %d done\n", job_p->id);
 
     return 0;
 }
 
-void execute_graph(void) {
+void execute_graph() {
     size_t count = 0;
     int queue[100];
     size_t head = 0;
     size_t tail = 0;
 
     for (size_t i = 0; i < jobs_size; i++) {
-        if (jobs[i] != NULL && jobs[i]->degree == 0) {
+        if (jobs[i] != NULL && jobs[i]->dependencies == 0) {
             queue[tail++] = i;
         }
     }
@@ -231,9 +253,9 @@ void execute_graph(void) {
         for (size_t i = 0; i < job_p->next_size; i++) {
             int next = job_p->next[i];
 
-            jobs[next]->degree--;
+            jobs[next]->dependencies--;
 
-            if (jobs[next]->degree == 0) {
+            if (jobs[next]->dependencies == 0) {
                 queue[tail++] = next;
             }
         }
